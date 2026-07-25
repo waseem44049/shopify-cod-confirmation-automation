@@ -1,0 +1,613 @@
+{
+  "name": "Shopify COD Confirmation",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "topic": "orders/create"
+      },
+      "name": "Shopify Trigger",
+      "type": "n8n-nodes-base.shopifyTrigger",
+      "position": [
+        -1968,
+        880
+      ],
+      "typeVersion": 1,
+      "id": "8a2615e1-eb84-4a78-910c-b5d3908742b3",
+      "webhookId": "bcdacbcc-6029-4ba1-8af0-528d9242075b",
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "N1mPcaGMTTFXc8ZT",
+          "name": "Shopify Access Token account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.gateway }}",
+              "value2": "cash_on_delivery"
+            }
+          ]
+        }
+      },
+      "name": "Check COD",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        -1776,
+        880
+      ],
+      "typeVersion": 1,
+      "id": "5a4ce675-e973-44fd-b3b4-fd9187a0909a"
+    },
+    {
+      "parameters": {
+        "jsCode": "const order = $input.item.json;\nlet phone = order.customer?.phone || order.shipping_address?.phone || order.billing_address?.phone || '';\n\n// 1. Clean phone: keep only numbers\nphone = phone.replace(/\\D/g, '');\n\n// 2. Convert to Pakistan format starting with 92\nif (phone.startsWith('0')) phone = '92' + phone.substring(1);\nelse if (phone.startsWith('3')) phone = '92' + phone;\n\n// 3. Fake Order Detection: Check if length is exactly 12 (92 3XX XXXXXXX)\nconst isInvalidPhone = phone.length !== 12;\n\nreturn {\n  customer_name: (order.customer?.first_name || '') + ' ' + (order.customer?.last_name || ''),\n  phone: phone,\n  email: order.email || '',\n  order_id: order.id,\n  order_number: order.order_number,\n  product_name: order.line_items?.map(i => i.name).join(', ') || '',\n  total_price: order.current_total_price || order.total_price,\n  is_invalid_phone: isInvalidPhone\n};"
+      },
+      "name": "Format Data & Fake Check",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -1552,
+        864
+      ],
+      "typeVersion": 1,
+      "id": "dbdf8e45-57df-4b74-89fa-eadc0984fb96"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.is_invalid_phone }}"
+            }
+          ]
+        }
+      },
+      "name": "Valid Phone?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        -1360,
+        864
+      ],
+      "typeVersion": 1,
+      "id": "98fb9815-4bf4-4e66-9bf9-5061a893271d"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v17.0/YOUR_PHONE_NUMBER_ID/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "messaging_product",
+              "value": "whatsapp"
+            },
+            {
+              "name": "to",
+              "value": "={{ $json.phone }}"
+            },
+            {
+              "name": "type",
+              "value": "text"
+            },
+            {
+              "name": "text",
+              "value": "={{ { \"body\": \"Assalamualaikum \" + $json.customer_name + \"\\n\\nYour order for \" + $json.product_name + \" has been received.\\n\\nTotal Amount: Rs \" + $json.total_price + \"\\n\\nPlease reply:\\nYES = Confirm Order\\nNO = Cancel Order\\n\\nشکریہ\" } }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Send WhatsApp Confirmation",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -1136,
+        848
+      ],
+      "typeVersion": 3,
+      "id": "b5f77cc3-1192-48b9-91f9-6ecb00fba2ae"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {}
+      },
+      "name": "Wait for Reply",
+      "type": "n8n-nodes-base.wait",
+      "webhookId": "whatsapp-reply-webhook-id",
+      "position": [
+        -960,
+        848
+      ],
+      "typeVersion": 1,
+      "id": "cb66cefb-f036-4ec0-bd18-ed8384a5711a"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body ? $json.body.entry[0].changes[0].value.messages[0].text.body : 'TIMEOUT' }}",
+              "operation": "contains",
+              "value2": "YES"
+            }
+          ]
+        }
+      },
+      "name": "Check Reply (YES)",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        -784,
+        848
+      ],
+      "typeVersion": 1,
+      "id": "7292bad8-3bed-4c20-917d-9a79c7bd6723"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body ? $json.body.entry[0].changes[0].value.messages[0].text.body : 'TIMEOUT' }}",
+              "operation": "contains",
+              "value2": "NO"
+            }
+          ]
+        }
+      },
+      "name": "Check Reply (NO)",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        -768,
+        1120
+      ],
+      "typeVersion": 1,
+      "id": "74d4a5b2-1362-485c-af76-d9db61bc3b72"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "update",
+        "orderId": "={{ $('Format Data & Fake Check').item.json.order_id }}",
+        "updateFields": {
+          "tags": "Confirmed COD"
+        }
+      },
+      "name": "Tag Confirmed",
+      "type": "n8n-nodes-base.shopify",
+      "position": [
+        -560,
+        736
+      ],
+      "typeVersion": 1,
+      "id": "8057817b-0330-47ac-86ed-9409640ebd1b",
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "N1mPcaGMTTFXc8ZT",
+          "name": "Shopify Access Token account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1pw-CZ13Pl5Wjbl81UQnnALqfvwT9tcLj3oa9jzGoKNc",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pw-CZ13Pl5Wjbl81UQnnALqfvwT9tcLj3oa9jzGoKNc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $now }}",
+            "Customer Name": "={{ $('Format Data & Fake Check').item.json.customer_name }}",
+            "Phone": "={{ $('Format Data & Fake Check').item.json.phone }}",
+            "Product": "={{ $('Format Data & Fake Check').item.json.product_name }}",
+            "Order ID": "={{ $('Format Data & Fake Check').item.json.order_number }}",
+            "Total": "={{ $('Format Data & Fake Check').item.json.total_price }}",
+            "Status": "Confirmed"
+          }
+        },
+        "options": {}
+      },
+      "name": "Save Confirmed to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        -352,
+        736
+      ],
+      "typeVersion": 4,
+      "id": "95998a79-ed9f-401f-a8a0-f20fdb915dc4",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uWlhtgz0Ujn2yrli",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "update",
+        "orderId": "={{ $('Format Data & Fake Check').item.json.order_id }}",
+        "updateFields": {
+          "tags": "Cancelled COD"
+        }
+      },
+      "name": "Tag Cancelled",
+      "type": "n8n-nodes-base.shopify",
+      "position": [
+        -560,
+        960
+      ],
+      "typeVersion": 1,
+      "id": "d18d7af7-ddbe-415e-acba-9655256c51ba",
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "N1mPcaGMTTFXc8ZT",
+          "name": "Shopify Access Token account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1pw-CZ13Pl5Wjbl81UQnnALqfvwT9tcLj3oa9jzGoKNc",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pw-CZ13Pl5Wjbl81UQnnALqfvwT9tcLj3oa9jzGoKNc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $now }}",
+            "Customer Name": "={{ $('Format Data & Fake Check').item.json.customer_name }}",
+            "Phone": "={{ $('Format Data & Fake Check').item.json.phone }}",
+            "Product": "={{ $('Format Data & Fake Check').item.json.product_name }}",
+            "Order ID": "={{ $('Format Data & Fake Check').item.json.order_number }}",
+            "Total": "={{ $('Format Data & Fake Check').item.json.total_price }}",
+            "Status": "Cancelled"
+          }
+        },
+        "options": {}
+      },
+      "name": "Save Cancelled to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        -352,
+        960
+      ],
+      "typeVersion": 4,
+      "id": "8eb721bd-8bbf-46c9-933a-f94f66949dd5",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uWlhtgz0Ujn2yrli",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v17.0/YOUR_PHONE_NUMBER_ID/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "messaging_product",
+              "value": "whatsapp"
+            },
+            {
+              "name": "to",
+              "value": "={{ $('Format Data & Fake Check').item.json.phone }}"
+            },
+            {
+              "name": "type",
+              "value": "text"
+            },
+            {
+              "name": "text",
+              "value": "={{ { \"body\": \"Your order has been successfully confirmed. Thank you!\" } }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Send Confirmation Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -128,
+        736
+      ],
+      "typeVersion": 3,
+      "id": "3a27c73f-c5cb-40d6-a142-a11d69586587"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v17.0/YOUR_PHONE_NUMBER_ID/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "messaging_product",
+              "value": "whatsapp"
+            },
+            {
+              "name": "to",
+              "value": "={{ $('Format Data & Fake Check').item.json.phone }}"
+            },
+            {
+              "name": "type",
+              "value": "text"
+            },
+            {
+              "name": "text",
+              "value": "={{ { \"body\": \"Your order has been cancelled. If this was a mistake, please place a new order.\" } }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Send Cancellation Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -128,
+        960
+      ],
+      "typeVersion": 3,
+      "id": "5d153927-2cc3-40f4-8467-903b291cf20c"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v17.0/YOUR_PHONE_NUMBER_ID/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "messaging_product",
+              "value": "whatsapp"
+            },
+            {
+              "name": "to",
+              "value": "={{ $('Format Data & Fake Check').item.json.phone }}"
+            },
+            {
+              "name": "type",
+              "value": "text"
+            },
+            {
+              "name": "text",
+              "value": "={{ { \"body\": \"Reminder: Please confirm your order by replying YES. If we do not hear from you, it may be cancelled.\" } }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Send Reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        -544,
+        1184
+      ],
+      "typeVersion": 3,
+      "id": "606d2f9a-3a04-4811-9f4c-338cc72040cf"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Shopify Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check COD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check COD": {
+      "main": [
+        [
+          {
+            "node": "Format Data & Fake Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Data & Fake Check": {
+      "main": [
+        [
+          {
+            "node": "Valid Phone?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Phone?": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Confirmation": {
+      "main": [
+        [
+          {
+            "node": "Wait for Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Reply": {
+      "main": [
+        [
+          {
+            "node": "Check Reply (YES)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Reply (YES)": {
+      "main": [
+        [
+          {
+            "node": "Tag Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Reply (NO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Reply (NO)": {
+      "main": [
+        [
+          {
+            "node": "Tag Cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Confirmed": {
+      "main": [
+        [
+          {
+            "node": "Save Confirmed to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Confirmed to Sheets": {
+      "main": [
+        [
+          {
+            "node": "Send Confirmation Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Cancelled": {
+      "main": [
+        [
+          {
+            "node": "Save Cancelled to Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Cancelled to Sheets": {
+      "main": [
+        [
+          {
+            "node": "Send Cancellation Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "dcff1e28-6cda-4678-af1d-37b5089022f1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d81d90719d4ee7f5953e7113e9db7852db9a5c562b086d680a3a3434091296d1"
+  },
+  "id": "QdofnbRJOBaVHvFa",
+  "tags": []
+}
