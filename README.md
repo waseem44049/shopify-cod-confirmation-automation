@@ -1,235 +1,99 @@
 # Shopify COD Confirmation Automation
 
-An advanced **n8n automation workflow** that verifies **Cash on Delivery (COD)** orders for Shopify stores using **Shopify Admin API**, **WhatsApp Cloud API**, and **Google Sheets**. This workflow helps reduce fake orders, automate customer verification, and improve operational efficiency.
-
----
+A simple **n8n workflow** that automates **Cash on Delivery (COD)** order confirmation for Shopify stores using **Shopify**, **WhatsApp Cloud API**, and **Google Sheets**.
 
 ## Features
 
-- ✅ Shopify Order Trigger
-- ✅ Cash on Delivery (COD) Detection
-- ✅ Phone Number Validation
-- ✅ Fake Order Detection
-- ✅ WhatsApp Order Confirmation
-- ✅ Wait for Customer Reply (YES / NO)
-- ✅ Automatic Shopify Order Tagging
-- ✅ Google Sheets Integration
-- ✅ Order Confirmation & Cancellation Messages
-- ✅ Reminder Message Automation
-
----
+- Shopify Order Trigger
+- COD Order Detection
+- Phone Number Validation
+- WhatsApp Confirmation Message
+- Customer Reply (YES / NO)
+- Automatic Order Confirmation or Cancellation
+- Update Shopify Order Tags
+- Save Order Status to Google Sheets
+- Send Final Customer Notification
 
 ## Workflow
 
-```text
-Shopify Order Created
-        │
-        ▼
-Check Payment Method (COD)
-        │
-        ▼
-Validate Phone Number
-        │
-        ▼
-Send WhatsApp Confirmation
-        │
-        ▼
-Wait for Customer Reply
-        │
- ┌──────┴──────┐
- │             │
-YES           NO
- │             │
- ▼             ▼
-Confirm      Cancel
-Order        Order
- │             │
- ▼             ▼
-Update Shopify Tags
- │
- ▼
-Save Status in Google Sheets
- │
- ▼
-Send Final WhatsApp Message
+```
+Shopify Order
+      │
+      ▼
+Check COD
+      │
+      ▼
+Validate Phone
+      │
+      ▼
+Send WhatsApp Message
+      │
+      ▼
+Wait for Reply
+      │
+ ┌────┴────┐
+ │         │
+YES        NO
+ │         │
+ ▼         ▼
+Confirm   Cancel
+ │         │
+ └────┬────┘
+      ▼
+Update Shopify
+      │
+      ▼
+Save to Google Sheets
 ```
 
----
+## Shopify Setup
 
-# Shopify Setup
+1. Create a **Custom App** in Shopify.
+2. Enable **Admin API** permissions.
+3. Install the app.
+4. Copy the **Admin API Access Token**.
+5. Configure Shopify OAuth2 credentials in n8n.
+6. Set the webhook event to **orders/create**.
 
-## Step 1 — Create a Custom App
+## WhatsApp Setup
 
-```
-Shopify Admin
-    ↓
-Apps
-    ↓
-Develop Apps
-    ↓
-Create App
-```
+- Create a Meta Developer App.
+- Get your **Phone Number ID**.
+- Get your **Access Token**.
+- Configure the webhook for incoming replies.
 
----
+## Google Sheets Setup
 
-## Step 2 — Configure Admin API Permissions
+Create a sheet with these columns:
 
-Enable the following permissions:
+- Date
+- Customer Name
+- Phone
+- Product
+- Order Number
+- Total
+- Status
 
-```text
-Orders        → Read & Write
-Customers     → Read
-Products      → Read
-Inventory     → Optional
-```
+## Technologies
 
----
+- n8n
+- Shopify Admin API
+- WhatsApp Cloud API
+- Google Sheets API
+- JavaScript
 
-## Step 3 — Install the App
+## Installation
 
-```text
-Install App
-      ↓
-Generate Admin API Access Token
-      ↓
-Copy Access Token
-```
+- Clone or download this repository.
+- Import the JSON workflow into n8n.
+- Configure Shopify, WhatsApp, and Google Sheets credentials.
+- Replace all placeholder API credentials.
+- Activate the workflow.
+- Start receiving automated COD confirmations.
 
----
-
-## Step 4 — Configure n8n
-
-```
-Credentials
-      ↓
-Shopify OAuth2
-      ↓
-Store URL
-Client ID
-Client Secret
-Access Token
-```
-
----
-
-## Step 5 — Shopify Trigger
-
-```text
-Authentication : OAuth2
-
-Topic :
-
-orders/create
-```
-
----
-
-# WhatsApp Cloud API Setup
-
-Replace the following values:
-
-```text
-YOUR_PHONE_NUMBER_ID
-
-YOUR_ACCESS_TOKEN
-```
-
-Configure the webhook to receive customer replies.
-
----
-
-# Google Sheets Setup
-
-Create a spreadsheet with these columns:
-
-```text
-Date
-Customer Name
-Phone
-Product
-Order Number
-Total Amount
-Status
-```
-
----
-
-# Technology Stack
-
-```text
-n8n
-Shopify Admin API
-WhatsApp Cloud API
-Google Sheets API
-JavaScript
-```
-
----
-
-# Project Structure
-
-```text
-Shopify-COD-Confirmation/
-│
-├── workflow.json
-├── README.md
-├── LICENSE
-└── assets/
-```
-
----
-
-# Requirements
-
-```text
-✔ n8n
-
-✔ Shopify Store
-
-✔ Shopify Admin API
-
-✔ Meta WhatsApp Cloud API
-
-✔ Google Sheets API
-
-✔ OAuth2 Credentials
-```
-
----
-
-# Installation
-
-```bash
-# Clone Repository
-git clone https://github.com/yourusername/shopify-cod-confirmation.git
-
-# Open n8n
-
-# Import workflow.json
-
-# Configure Credentials
-
-# Activate Workflow
-```
-
----
-
-# Benefits
-
-- Reduce Fake COD Orders
-- Save Manual Work
-- Improve Customer Experience
-- Automate Order Verification
-- Real-Time Order Tracking
-- Increase Confirmation Rate
-
----
-
-# Author
+## Author
 
 **Muhammad Waseem**
 
-Computer Systems Engineer
-
-**AI Automation Engineer | Machine Learning | Python Developer | n8n Workflow Developer | Shopify Automation Specialist**
-
+Computer Systems Engineer  
+AI Automation | Machine Learning | Python | Shopify Automation | n8n
